@@ -1,66 +1,71 @@
 # Arbitrary Precision Calculator
 
-An arbitrary-precision arithmetic calculator implemented in C using doubly linked lists to process calculations on arbitrarily large numbers without standard integer overflow limitations. The program takes command-line inputs representing signed operands and an arithmetic operator, dynamically constructs bidirectional node chains where each node stores a single digit, executes the requested operation (addition, subtraction, multiplication, or division with fractional precision), and prints the formatted result.
+The **Arbitrary Precision Calculator (APC)** is an exact-arithmetic software utility written in C that overcomes the hardware-bound size limitations of standard integer primitives (`int`, `long long`, `__int128`). By storing numbers as dynamically allocated doubly linked lists where each node represents a numeric digit, the program executes arithmetic computations on arbitrarily large signed operands. It parses inputs via command-line arguments, validates formats and signs, normalizes leading zeros, swaps operands based on magnitude when necessary, and carries out addition, subtraction, multiplication, and long division with fractional precision up to 7 decimal places.
 
 ## Features
 
-- **Arbitrary Size Representation**: Stores numeric digits across dynamically allocated bidirectional nodes (`node` structure containing `prev`, `int data`, and `next`), overcoming architecture-specific bit limits (`int`, `long long`).
-- **Comprehensive Sign & Magnitude Resolution**: Parses signed inputs (`+` or `-`), detects operation inversion (e.g., subtracting a negative, or adding values with differing signs), normalizes leading zeros with `remove_zeros`, and compares magnitude using `comparing_for_largest` and `compare_list` to swap operands when necessary.
-- **Addition (`addition`)**: Traverses operand chains backward from `tail1` and `tail2`, propagating digits and quotient carries into the result list via `insert_first`.
-- **Subtraction (`subtraction`)**: Implements base-10 borrowing using a recursive lookahead borrow helper (`borrow`) to resolve cross-digit deficits across preceding nodes.
-- **Multiplication (`multiplication`)**: Performs pencil-and-paper positional multiplication, tracking a floating list anchor (`current_tail`) to accumulate cross-products and carries directly into existing result nodes or prepending new nodes as the number expands.
-- **Long Division with Decimal Precision (`division`)**: Simulates digit-by-digit long division using a sliding window buffer (`chead`, `ctail`). Subtraction is repeatedly performed via `divide_step` to calculate each quotient digit. If a remainder persists, a sentinel value (`-1`) representing a decimal point (`.`) is inserted and fractional division proceeds up to a fixed limit of 7 decimal places (`#define PRECISION 7`).
-- **Command-Line Interface Validation**: `cla_validation` verifies argument count, operator legality (`+`, `-`, `x`, `X`, `/`), and validates that strings consist purely of valid signs and base-10 digits.
-- **Memory Cleanup**: Explicit traversal and deallocation of lists (`delete_list`) to prevent memory leaks after calculations.
+- **Infinite-Precision Node Architecture**: Operands are stored in bidirectional doubly linked list nodes (`node`), freeing calculations from hardware register overflow limits.
+- **Full Signed Arithmetic**: Resolves positive and negative operand combinations across operations using `operation_type()`, adjusting magnitude precedence and output signs accordingly.
+- **Four Core Arithmetic Operations**:
+  - **Addition (`+`)**: Traverses operand lists from tail to head, computing column sums and propagating carries to the most significant digit.
+  - **Subtraction (`-`)**: Employs an in-place recursive borrow mechanism (`borrow()`) across zero-nodes to process differences without operand mutation corruption.
+  - **Multiplication (`x` or `X`)**: Employs an in-place column-wise accumulator traversal across the output list, multiplying digits node-by-node and adding carries.
+  - **Division (`/`)**: Executes digit-by-digit long division using sliding window repeated subtraction (`divide_step`), producing an integer quotient and continuing up to 7 decimal places of precision (`PRECISION 7`) with decimal points flagged via a `-1` node sentinel.
+- **Input Sanitization & Normalization**: Removes extraneous leading zeros from string representations (`remove_zeros()`) and list representations (`remove_pre_zeros()`), while preventing division-by-zero crashes.
+- **Strict Validation & Memory Hygiene**: Validates command-line arguments (`cla_validation()`) ensuring strict syntax conformance, and releases all dynamically allocated list nodes via `delete_list()` before process termination.
 
 ## Project Structure
 
-- **`apc.h`**: Core header defining the `node` structure, function prototypes, return macros (`SUCCESS`, `FAILURE`), operand constants, and operator enumerations.
-- **`apc.c`**: Core support routines including list management (`insert_first`, `insert_last`, `insert_at_pos`, `delete_list`, `print_list`), input string sanitization (`remove_zeros`), command-line validation (`cla_validation`), list magnitude comparison (`compare_list`, `comparing_for_largest`), and sign/operation resolution (`operation_type`, `remove_pre_zeros`).
-- **`add.c`**: Implements `addition()` using tail pointers with carry propagation.
-- **`sub.c`**: Implements `subtraction()` alongside the recursive `borrow()` helper function.
-- **`mul.c`**: Implements `multiplication()` using accumulator-style partial-product list traversal.
-- **`div.c`**: Implements sliding-window long division (`division()`) and quotient extraction (`divide_step()`) with fixed decimal support (`PRECISION 7`).
-- **`main.c`**: Program entry point; handles command-line arguments, orchestrates string cleanup, list generation (`create_list`), operand swapping, execution routing, and output rendering.
-- **`Makefile`**: Build script defining compilation flags, dependencies, and clean targets.
-- **`assets/`**: Visual assets and documentation diagrams (`Presentation.pdf` and slide images `slide_1.png` through `slide_8.png`).
+- **`apc.h`**: Core header file containing data structures (`node`), operation enums, macro definitions (`SUCCESS`, `FAILURE`, `PRECISION`), and all function prototypes.
+- **`main.c`**: Application entry point that coordinates input validation, sign resolution, magnitude swapping, operation dispatching, formatted result printing, and heap memory cleanup.
+- **`apc.c`**: Doubly linked list manipulation primitives (`insert_first`, `insert_last`, `insert_at_pos`, `delete_list`, `print_list`), zero sanitization functions, string/list magnitude comparison helpers (`comparing_for_largest`, `compare_list`), and input verification logic (`cla_validation`).
+- **`add.c`**: Implements `addition()` using tail-first node traversal and carry propagation.
+- **`sub.c`**: Implements `subtraction()` along with the recursive multi-node `borrow()` helper function.
+- **`mul.c`**: Implements `multiplication()` via digit-by-digit partial products and in-place accumulator summation.
+- **`div.c`**: Implements `division()` and `divide_step()` using a sliding window list comparator and repeated subtraction for integer and fractional components.
+- **`Makefile`**: Build script configured to compile all modular source files into the final executable with proper flags, and clean generated binaries.
+- **`assets/`**: Contains architectural diagrams, slides (`slide_1.png` through `slide_8.png`), and the project documentation deck (`Presentation.pdf`).
 
 ## How to Compile & Run
 
 ### Compilation
-Compile using `make` (or invoke `gcc` directly):
+
+Compile the project using the provided `Makefile`:
 
 ```bash
 make
 ```
 
-*Direct compilation alternative:*
+Alternatively, compile manually with `gcc`:
+
 ```bash
-gcc -Wall -Wextra -g -o apc main.c apc.c add.c sub.c mul.c div.c
+gcc -Wall -Wextra main.c apc.c add.c sub.c mul.c div.c -o apc
 ```
 
 ### Execution
-Run the executable by passing operand 1, an operator (`+`, `-`, `x` / `X`, `/`), and operand 2 as command-line arguments:
+
+Run the binary by passing two numeric operands and an operator (`+`, `-`, `x`, `X`, `/`) as command-line arguments:
 
 ```bash
 # Addition
-./apc 9999999999999999999999999999 + 1
+./apc 987654321098765432109876543210 + 123456789012345678901234567890
 
 # Subtraction
-./apc 1000000000000000000000000000 - 1
+./apc 100000000000000000000000000000 - 1
 
 # Multiplication
 ./apc 123456789123456789 x 987654321987654321
 
-# Division
-./apc 1 / 3
+# Division (generates quotient and fractional precision up to 7 decimal places)
+./apc 22 / 7
 
 # Signed operands
-./apc -500 + 200
+./apc -500000000000000000000000000 + +250000000000000000000000000
 ```
 
-### Clean
-Remove generated object files and build binaries:
+### Cleanup
+
+Remove compiled objects and binary executables:
 
 ```bash
 make clean
@@ -70,27 +75,27 @@ make clean
 
 📄 **[View Full Presentation Deck (PDF)](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/Presentation.pdf)**
 
-### System Overview & Representation
+### System Overview & Node Data Structures
 
-![System Architecture & Overview](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_1.png)
-![Doubly Linked List Node Mapping](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_2.png)
+![System Overview](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_1.png)
+![Doubly Linked List Structure](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_2.png)
 
-### Operand Validation, Normalization & Routing
+### Parsing, Validation & Sign Management
 
-![Input Validation and Parsing](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_3.png)
-![Sign Handling and Operation Classification](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_4.png)
+![Input Validation & Sanitization](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_3.png)
+![Sign Handling & Operand Swap](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_4.png)
 
-### Arithmetic Execution Algorithms
+### Arithmetic Execution Engines
 
-![Addition and Subtraction Mechanics](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_5.png)
-![Multiplication via Accumulative Insertion](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_6.png)
-![Sliding-Window Division & Precision](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_7.png)
+![Addition and Subtraction Flow](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_5.png)
+![Multiplication Architecture](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_6.png)
+![Division Algorithm and Precision](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_7.png)
 
 ## Future Upgrades
 
 ![Where It Fits and What's Next](https://github.com/Nihar-Sampath/arbitary-precision-calculator/raw/main/assets/slide_8.png)
 
-1. **Multi-Digit Base Node Packing (Base $10^9$)**: Upgrade node payload from single-digit base-10 integers (`int data`) to $10^9$ chunks within 64-bit integer nodes, reducing memory overhead, pointer indirection, and list traversals by a factor of 9.
-2. **Sub-Quadratic Multiplication (Karatsuba Algorithm)**: Transition multiplication from standard $O(N \cdot M)$ grid convolution to recursive Karatsuba divide-and-conquer ($O(N^{\log_2 3}) \approx O(N^{1.585})$) for extreme digit counts.
-3. **Dynamic User-Specified Precision & Fractional Operands**: Extend input parsing to accept floating-point numbers directly in operands and allow users to configure fractional division precision at runtime via flags (e.g., `-p 50`) instead of the compile-time macro `#define PRECISION 7`.
-4. **Fast Division with Remainder / Modulo Operator**: Replace repeated subtraction steps in `divide_step` with scaled divisor estimates (binary search or Newton-Raphson division) and add direct support for the modulo (`%`) operator.
+1. **Multi-Digit Node Packing (Base $10^9$ / Base $10^4$)**: Transition from packing a single decimal digit ($0-9$) per node to storing chunks of digits (e.g., base $10^9$ in an unsigned 32/64-bit integer) inside `node->data`. This reduces pointer overhead by up to 89% and accelerates arithmetic operations via hardware word utilization.
+2. **Sub-Quadratic Multiplication (Karatsuba Algorithm)**: Upgrade the current $O(N \cdot M)$ grade-school multiplication loop in `mul.c` to Karatsuba's divide-and-conquer algorithm ($O(N^{\log_2 3}) \approx O(N^{1.585})$) to substantially improve performance on inputs exceeding thousands of digits.
+3. **Remainder / Modulo Operator Support (`%`)**: Expose the remaining sliding-window remainder nodes (`chead`, `ctail`) from `divide_step()` in `div.c` before fractional expansion to allow exact arbitrary-precision integer modulo operations.
+4. **Direct Floating-Point Input Processing**: Extend `cla_validation()` and `create_list()` to accept real floating-point strings containing decimals (e.g., `123.456`), tracking the decimal exponent as a scaling factor to unify arbitrary-precision float arithmetic beyond integer inputs.
